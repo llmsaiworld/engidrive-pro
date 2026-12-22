@@ -1,0 +1,177 @@
+<!DOCTYPE html><html lang="fr" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ENGIDRIVE — Location engins & personnel chantier</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://images.unsplash.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial;background:#0b1220;color:#eef2f7}
+header{position:sticky;top:0;z-index:20;background:rgba(11,18,32,.92);backdrop-filter:blur(8px);display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid #223}
+.logo{font-weight:900;font-size:22px;color:#ffb020}.logo span{color:#fff}
+button{background:#ffb020;color:#111;border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
+button.ghost{background:#1b2740;color:#fff}button.small{padding:6px 10px;font-size:13px}
+input,select,textarea{width:100%;padding:11px;border-radius:10px;border:1px solid #334;background:#121c30;color:#fff;margin:4px 0 10px}
+.hero{padding:26px 16px;background:linear-gradient(120deg,#12264d,#7a4a00)}
+.hero h1{margin:0 0 8px;font-size:clamp(24px,5vw,42px)}.wrap{max-width:1150px;margin:auto;padding:16px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;background:#121c30;padding:14px;border-radius:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:16px}
+.card{background:#141f36;border-radius:18px;overflow:hidden;border:1px solid #26365a}.card img{width:100%;height:165px;object-fit:cover}
+.card .b{padding:14px}.price{color:#ffb020;font-weight:900;font-size:19px}.badge{background:#24365e;padding:3px 9px;border-radius:99px;font-size:12px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:flex-start;justify-content:center;overflow:auto;z-index:50;padding:14px}
+.modal.open{display:flex}.box{background:#141f36;max-width:640px;width:100%;border-radius:18px;padding:20px;margin-top:20px}
+.box img{width:100%;height:240px;object-fit:cover;border-radius:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.muted{color:#a9b6cc;font-size:14px}
+.rolepick{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rolepick div{border:2px solid #334;border-radius:16px;padding:18px;cursor:pointer;text-align:center}
+.rolepick div.sel{border-color:#ffb020;background:#2a2110}
+table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px solid #26365a;text-align:left}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#ffb020;color:#111;padding:12px 18px;border-radius:12px;font-weight:800;display:none;z-index:99}
+[dir=rtl] td,[dir=rtl] th{text-align:right}
+</style></head><body>
+<header><div class="logo">ENGI<span>DRIVE</span></div><div style="flex:1"></div>
+<button class="ghost small" data-act="lang">العربية / FR</button>
+<button class="ghost small" data-act="fav" id="navFav">★ Favoris</button>
+<button class="ghost small" data-act="mine" id="navMine">Mes demandes</button>
+<button class="small" data-act="publish" id="navPub">+ Publier une offre</button>
+<button class="ghost small" data-act="admin">⚙ Admin / تعديل</button>
+<button class="ghost small" data-act="auth" id="navAuth">Connexion</button></header>
+
+<section class="hero"><div class="wrap" style="padding:0"><h1 id="hTitle">Louez engins & personnel de chantier, partout au Maroc</h1>
+<p id="hSub">Propriétaires et entreprises publient leurs engins et équipes. Chantiers cherchent, comparent et demandent en quelques clics.</p>
+<div class="row"><span class="badge" id="roleBadge">Visiteur — connectez-vous et choisissez votre rôle</span><span class="badge">Paiement : simulation seulement</span></div></div></section>
+
+<main class="wrap">
+<div class="filters">
+<input id="q" placeholder="Rechercher : pelle, grue, conducteur…">
+<select id="fType"><option value="">Tous types</option><option value="engin">Engins</option><option value="personnel">Personnel</option></select>
+<select id="fCity"><option value="">Toutes villes</option><option>Tanger</option><option>Casablanca</option><option>Rabat</option><option>Agadir</option><option>Marrakech</option><option>Fès</option></select>
+<select id="fPrice"><option value="0">Prix max : tous</option><option value="1000">≤ 1 000 MAD/j</option><option value="2500">≤ 2 500 MAD/j</option><option value="5000">≤ 5 000 MAD/j</option></select>
+<button data-act="search">🔍 Rechercher</button></div>
+<div id="view"></div>
+<p class="muted">Démo testable : comptes et données dans ce navigateur. Production = comptes serveur, base de données synchronisée, vérification identité/assurance, paiement réel.</p>
+</main>
+
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const IMG=id=>"https://images.unsplash.com/photo-"+id+"?auto=format&fit=crop&w=900&q=70";
+const SEED=[
+{id:"o1",type:"engin",title:"Pelle hydraulique 20T CAT 320",city:"Tanger",price:2800,img:IMG("1541888946425-d81bb19240f5"),owner:"loueur@test.ma",contact:"+212 6 00 00 00 01",desc:"Pelle 20 tonnes, godet 1 m³, chauffeur possible, transport chantier inclus zone Tanger.",avail:"Disponible"},
+{id:"o2",type:"engin",title:"Grue mobile 50T",city:"Casablanca",price:6500,img:IMG("1504307651254-35680f356dfd"),owner:"loueur@test.ma",contact:"+212 6 00 00 00 01",desc:"Grue mobile 50T avec grutier certifié, levage structures et préfabrication.",avail:"Disponible"},
+{id:"o3",type:"engin",title:"Chargeuse sur pneus 3 m³",city:"Rabat",price:1900,img:IMG("1581094794329-c8112a89af12"),owner:"atlas@demo.ma",contact:"+212 6 00 00 00 02",desc:"Chargeuse rapide terrassement et chargement camions, entretien à jour.",avail:"Disponible"},
+{id:"o4",type:"engin",title:"Camion benne 8×4 16 m³",city:"Tanger",price:1500,img:IMG("1503387762-592deb58ef4e"),owner:"atlas@demo.ma",contact:"+212 6 00 00 00 02",desc:"Benne 16 m³ évacuation déblais et transport agrégats, chauffeur inclus.",avail:"Loué jusqu'au 28/12"},
+{id:"o5",type:"personnel",title:"Conducteur pelle expérimenté",city:"Tanger",price:450,img:IMG("1581092160562-40aa08e78837"),owner:"loueur@test.ma",contact:"+212 6 00 00 00 01",desc:"10 ans expérience terrassement et fondations, disponible immédiatement.",avail:"Disponible"},
+{id:"o6",type:"personnel",title:"Équipe coffrage béton armé (6 pers.)",city:"Agadir",price:2400,img:IMG("1541888946425-d81bb19240f5"),owner:"atlas@demo.ma",contact:"+212 6 00 00 00 02",desc:"Coffreurs et ferrailleurs, voiles et dalles, chef d'équipe inclus.",avail:"Disponible"},
+{id:"o7",type:"personnel",title:"Grutier certifié tour",city:"Casablanca",price:600,img:IMG("1504307651254-35680f356dfd"),owner:"atlas@demo.ma",contact:"+212 6 00 00 00 02",desc:"Grutier grue à tour, références grands chantiers Casablanca.",avail:"Disponible"},
+{id:"o8",type:"engin",title:"Mini-pelle 3,5T + brise-roche",city:"Marrakech",price:1100,img:IMG("1581092918056-0c4c3acd3789"),owner:"loueur@test.ma",contact:"+212 6 00 00 00 01",desc:"Mini-pelle accès étroit, brise-roche et godets inclus.",avail:"Disponible"}];
+let DB;try{DB=JSON.parse(localStorage.getItem("engidrive_v1"))}catch(e){}
+if(!DB||!Array.isArray(DB.offers))DB={offers:SEED,users:[],reqs:[],favs:{},brand:{name:"ENGIDRIVE",color:"#ffb020"},msgs:[]};
+let session=null;try{session=JSON.parse(sessionStorage.getItem("engidrive_s"))}catch(e){}
+let lang=localStorage.getItem("engidrive_lang")||"fr", pickRole="client";
+function save(){localStorage.setItem("engidrive_v1",JSON.stringify(DB))}
+async function hash(p,salt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function seedUsers(){for(const u of[{email:"loueur@test.ma",name:"Loueur Test",role:"loueur"},{email:"client@test.ma",name:"Client Chantier Test",role:"client"}]){if(!DB.users.find(x=>x.email===u.email)){const salt=Math.random().toString(36).slice(2);DB.users.push({...u,salt,pass:await hash("1234",salt)})}}save()}
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",3200)}
+function openModal(h){$("#modalBox").innerHTML=h;$("#modal").classList.add("open")}
+function closeModal(){$("#modal").classList.remove("open")}
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
+function me(){return session?DB.users.find(u=>u.email===session.email):null}
+function nav(){const u=me();$("#navAuth").textContent=u?("👤 "+u.name+" ("+(u.role==="loueur"?"Loueur":"Client")+") — Déconnexion"):"Connexion";
+$("#navPub").style.display=u&&u.role==="loueur"?"":"none";
+$("#navFav").style.display=u&&u.role==="client"?"":"none";
+$("#navMine").textContent=u&&u.role==="loueur"?"Demandes reçues":"Mes demandes";
+$("#roleBadge").textContent=u?(u.role==="loueur"?"🏗️ Rôle Loueur / Propriétaire — publiez et gérez vos offres":"👷 Rôle Client / Chantier — cherchez et demandez"):"Visiteur — connectez-vous et choisissez votre rôle";}
+function card(o){const u=me(),fav=u&&(DB.favs[u.email]||[]).includes(o.id);
+return `<div class="card"><img src="${esc(o.img)}" alt=""><div class="b"><span class="badge">${o.type==="engin"?"🚜 Engin":"👷 Personnel"}</span> <span class="badge">📍 ${esc(o.city)}</span> <span class="badge">${esc(o.avail)}</span>
+<h3>${esc(o.title)}</h3><div class="price">${o.price.toLocaleString()} MAD / jour</div><p class="muted">${esc(o.desc)}</p>
+<div class="row"><button class="small" data-act="detail" data-id="${o.id}">Voir fiche</button>
+${u&&u.role==="client"?`<button class="ghost small" data-act="favToggle" data-id="${o.id}">${fav?"★ Favori":"☆ Favori"}</button>`:""}
+${u&&u.role==="loueur"&&o.owner===u.email?`<button class="ghost small" data-act="editOffer" data-id="${o.id}">✏️ Modifier</button>`:""}</div></div></div>`}
+function render(list){$("#view").innerHTML=`<h2>${list.length} offre(s)</h2><div class="grid">${list.map(card).join("")||"<p>Aucune offre. Changez les filtres.</p>"}</div>`;nav()}
+function search(){const q=$("#q").value.toLowerCase(),t=$("#fType").value,c=$("#fCity").value,p=+$("#fPrice").value;
+render(DB.offers.filter(o=>(!q||(o.title+o.desc+o.city).toLowerCase().includes(q))&&(!t||o.type===t)&&(!c||o.city===c)&&(!p||o.price<=p)))}
+function authForm(){openModal(`<h2>Connexion / Inscription</h2>
+<p class="muted">Comptes test — Loueur : <b>loueur@test.ma</b> · Client : <b>client@test.ma</b> · mot de passe : <b>1234</b></p>
+<label>Nom (inscription)</label><input id="aName" placeholder="Votre nom / entreprise">
+<label>Email</label><input id="aEmail" type="email" placeholder="vous@exemple.ma">
+<label>Mot de passe</label><input id="aPass" type="password">
+<label>Choisissez votre rôle (inscription) — interface séparée par rôle</label>
+<div class="rolepick"><div id="rpClient" class="sel" data-act="pick" data-r="client">👷<h3>Client / Chantier</h3><p class="muted">Je cherche engins & personnel</p></div>
+<div id="rpLoueur" data-act="pick" data-r="loueur">🏗️<h3>Loueur / Propriétaire</h3><p class="muted">Je mets en location</p></div></div><br>
+<div class="row"><button data-act="login">Se connecter</button><button class="ghost" data-act="register">Créer mon compte</button><button class="ghost" data-act="close">Fermer</button></div>`)}
+function offerForm(o){o=o||{type:"engin",city:"Tanger",price:1000,img:IMG("1541888946425-d81bb19240f5"),avail:"Disponible"};
+openModal(`<h2>${o.id?"✏️ Modifier l'offre":"+ Publier une offre"}</h2>
+<label>Type</label><select id="oType"><option value="engin" ${o.type==="engin"?"selected":""}>Engin</option><option value="personnel" ${o.type==="personnel"?"selected":""}>Personnel</option></select>
+<label>Titre</label><input id="oTitle" value="${esc(o.title||"")}" placeholder="Pelle 20T / Conducteur…">
+<label>Ville</label><select id="oCity">${["Tanger","Casablanca","Rabat","Agadir","Marrakech","Fès"].map(c=>`<option ${o.city===c?"selected":""}>${c}</option>`).join("")}</select>
+<label>Prix MAD / jour</label><input id="oPrice" type="number" min="1" max="100000" value="${o.price}">
+<label>Photo (URL https ou upload)</label><input id="oImg" value="${esc(o.img)}"><input id="oFile" type="file" accept="image/png,image/jpeg,image/webp">
+<label>Contact téléphone / WhatsApp</label><input id="oContact" value="${esc(o.contact||"")}" placeholder="+212 6 …">
+<label>Disponibilité</label><input id="oAvail" value="${esc(o.avail)}">
+<label>Description</label><textarea id="oDesc" rows="3">${esc(o.desc||"")}</textarea>
+<div class="row"><button data-act="saveOffer" data-id="${o.id||""}">Publier / Enregistrer</button>
+${o.id?`<button class="ghost" data-act="delOffer" data-id="${o.id}">Supprimer</button>`:""}
+<button class="ghost" data-act="close">Fermer</button></div>`);
+$("#oFile").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;if(f.size>1500000){toast("Photo max 1,5 Mo");return}const r=new FileReader();r.onload=()=>{$("#oImg").value=r.result;toast("Photo chargée ✓")};r.readAsDataURL(f)})}
+function detail(id){const o=DB.offers.find(x=>x.id===id);if(!o)return;const u=me();
+openModal(`<img src="${esc(o.img)}"><h2>${esc(o.title)}</h2><div class="price">${o.price.toLocaleString()} MAD / jour</div>
+<p>📍 ${esc(o.city)} · ${o.type==="engin"?"🚜 Engin":"👷 Personnel"} · ${esc(o.avail)}</p><p>${esc(o.desc)}</p>
+<p class="muted">Loueur : ${esc(o.owner)} · Contact : ${esc(o.contact)}</p>
+${u&&u.role==="client"?`<label>Dates souhaitées</label><input id="rDates" placeholder="Ex : 28/12 → 05/01">
+<label>Message au loueur</label><textarea id="rMsg" rows="2" placeholder="Chantier à…, besoin chauffeur…"></textarea>
+<div class="row"><button data-act="sendReq" data-id="${o.id}">📩 Envoyer la demande</button><a href="https://wa.me/${esc(o.contact.replace(/[^0-9]/g,""))}" target="_blank" rel="noopener noreferrer"><button class="ghost">WhatsApp</button></a></div>`
+:u&&u.role==="loueur"?"<p class='muted'>Rôle Loueur : vous ne pouvez pas envoyer de demande (séparation des rôles).</p>":"<p class='muted'>Connectez-vous en rôle Client pour envoyer une demande.</p>"}
+<br><button class="ghost" data-act="close">Fermer</button>`)}
+function mine(){const u=me();if(!u){authForm();return}
+if(u.role==="loueur"){const rs=DB.reqs.filter(r=>r.owner===u.email);
+$("#view").innerHTML=`<h2>📥 Demandes reçues (${rs.length})</h2>`+(rs.map(r=>{const o=DB.offers.find(x=>x.id===r.offerId);return `<div class="card" style="margin:10px 0"><div class="b"><b>${esc(o?o.title:"Offre supprimée")}</b> — ${esc(r.client)}<br><span class="muted">${esc(r.dates)} · ${esc(r.msg)} · Statut : <b>${esc(r.status)}</b></span><div class="row" style="margin-top:8px"><button class="small" data-act="reqStatus" data-id="${r.id}" data-s="Acceptée">✅ Accepter</button><button class="ghost small" data-act="reqStatus" data-id="${r.id}" data-s="Refusée">Refuser</button><button class="ghost small" data-act="reply" data-id="${r.id}">💬 Répondre (simulation)</button></div></div></div>`}).join("")||"<p>Aucune demande reçue. Publiez une offre, puis testez avec le compte client.</p>")}
+else{const rs=DB.reqs.filter(r=>r.client===u.email);
+$("#view").innerHTML=`<h2>📩 Mes demandes (${rs.length})</h2>`+(rs.map(r=>{const o=DB.offers.find(x=>x.id===r.offerId);return `<div class="card" style="margin:10px 0"><div class="b"><b>${esc(o?o.title:"")}</b><br><span class="muted">${esc(r.dates)} · Statut : <b>${esc(r.status)}</b> · Paiement simulation : ${r.status==="Acceptée"?"à régler (simulation)":"en attente"}</span></div></div>`}).join("")||"<p>Aucune demande. Cherchez un engin et cliquez « Voir fiche ».</p>")}
+nav()}
+function admin(){const u=me();if(!u){toast("Connectez-vous d'abord");authForm();return}
+openModal(`<h2>⚙ Admin / Edit — تعديل</h2><p class="muted">Modifiez le contenu visible. Vos offres : prix, photo, texte modifiables via « ✏️ Modifier » sur chaque fiche (rôle Loueur).</p>
+<label>Nom plateforme</label><input id="bName" value="${esc(DB.brand.name)}">
+<label>Couleur principale</label><input id="bColor" type="color" value="${esc(DB.brand.color)}">
+<label>Titre accueil</label><input id="bTitle" value="${esc($("#hTitle").textContent)}">
+<div class="row"><button data-act="saveBrand">Enregistrer</button><button class="ghost" data-act="export">Export données</button><button class="ghost" data-act="close">Fermer</button></div>
+<p class="muted">Offres totales : ${DB.offers.length} · Demandes : ${DB.reqs.length} · Comptes locaux : ${DB.users.length}</p>`)}
+document.addEventListener("click",async e=>{const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act,id=el.dataset.id,u=me();
+if(a==="close")closeModal();
+if(a==="search")search();
+if(a==="lang"){lang=lang==="fr"?"ar":"fr";localStorage.setItem("engidrive_lang",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+$("#hTitle").textContent=lang==="ar"?"كراء آلات وعمال الورش في كل المغرب":"Louez engins & personnel de chantier, partout au Maroc";
+$("#hSub").textContent=lang==="ar"?"المالكون والشركات ينشرون آلاتهم وفرقهم. الأوراش تبحث وتقارن وتطلب في نقرات.":"Propriétaires et entreprises publient leurs engins et équipes. Chantiers cherchent, comparent et demandent en quelques clics.";search()}
+if(a==="auth"){if(u){session=null;sessionStorage.removeItem("engidrive_s");toast("Déconnecté");search()}else authForm()}
+if(a==="pick"){pickRole=el.dataset.r;$("#rpClient").classList.toggle("sel",pickRole==="client");$("#rpLoueur").classList.toggle("sel",pickRole==="loueur")}
+if(a==="register"){const email=$("#aEmail").value.trim().toLowerCase(),pass=$("#aPass").value,name=$("#aName").value.trim()||email;
+if(!email.includes("@")||pass.length<4){toast("Email valide + mot de passe 4+");return}
+if(DB.users.find(x=>x.email===email)){toast("Compte existe déjà, connectez-vous");return}
+const salt=Math.random().toString(36).slice(2);DB.users.push({email,name,role:pickRole,salt,pass:await hash(pass,salt)});save();
+session={email};sessionStorage.setItem("engidrive_s",JSON.stringify(session));closeModal();toast("Bienvenue "+name+" — rôle "+pickRole);search()}
+if(a==="login"){const email=$("#aEmail").value.trim().toLowerCase(),pass=$("#aPass").value;const usr=DB.users.find(x=>x.email===email);
+if(!usr||await hash(pass,usr.salt)!==usr.pass){toast("Email ou mot de passe incorrect");return}
+session={email};sessionStorage.setItem("engidrive_s",JSON.stringify(session));closeModal();toast("Connecté : "+usr.name+" ("+usr.role+")");search()}
+if(a==="publish"){if(!u||u.role!=="loueur"){toast("Réservé au rôle Loueur");if(!u)authForm();return}offerForm()}
+if(a==="editOffer"){const o=DB.offers.find(x=>x.id===id);if(o&&u&&o.owner===u.email)offerForm(o)}
+if(a==="delOffer"){DB.offers=DB.offers.filter(x=>x.id!==id);save();closeModal();toast("Offre supprimée");search()}
+if(a==="saveOffer"){if(!u||u.role!=="loueur"){toast("Rôle Loueur requis");return}
+const img=$("#oImg").value.trim();if(!/^(https:\/\/|data:image\/)/.test(img)){toast("Photo : URL https ou upload");return}
+const data={type:$("#oType").value,title:$("#oTitle").value.trim().slice(0,90),city:$("#oCity").value,price:Math.min(100000,Math.max(1,+$("#oPrice").value||0)),img,contact:$("#oContact").value.trim().slice(0,30),avail:$("#oAvail").value.trim().slice(0,40),desc:$("#oDesc").value.trim().slice(0,400)};
+if(!data.title||!data.contact){toast("Titre et contact obligatoires");return}
+if(id){Object.assign(DB.offers.find(x=>x.id===id),data)}else DB.offers.unshift({id:"o"+Date.now(),owner:u.email,...data});
+save();closeModal();toast("Offre publiée ✓ visible dans la recherche");search()}
+if(a==="detail")detail(id);
+if(a==="favToggle"){if(!u)return;DB.favs[u.email]=DB.favs[u.email]||[];const i=DB.favs[u.email].indexOf(id);i>=0?DB.favs[u.email].splice(i,1):DB.favs[u.email].push(id);save();search()}
+if(a==="fav"){if(!u||u.role!=="client"){toast("Favoris : rôle Client");return}render(DB.offers.filter(o=>(DB.favs[u.email]||[]).includes(o.id)))}
+if(a==="sendReq"){const o=DB.offers.find(x=>x.id===id);if(!u||u.role!=="client"||!o){toast("Rôle Client requis");return}
+DB.reqs.unshift({id:"r"+Date.now(),offerId:id,owner:o.owner,client:u.email,dates:$("#rDates").value.slice(0,60),msg:$("#rMsg").value.slice(0,300),status:"En attente"});save();closeModal();toast("Demande envoyée au loueur ✓");mine()}
+if(a==="mine")mine();
+if(a==="reqStatus"){const r=DB.reqs.find(x=>x.id===id);if(r&&u&&r.owner===u.email){r.status=el.dataset.s;save();toast("Demande "+r.status);mine()}}
+if(a==="reply"){DB.msgs.push({req:id,at:Date.now(),text:"Bonjour, merci pour votre demande (message simulation)."});save();toast("Message simulation envoyé ✓")}
+if(a==="admin")admin();
+if(a==="saveBrand"){DB.brand={name:$("#bName").value.slice(0,30),color:$("#bColor").value};$("#hTitle").textContent=$("#bTitle").value.slice(0,120);save();closeModal();toast("Contenu mis à jour ✓")}
+if(a==="export"){if(!confirm("Fichier privé : contient comptes/demandes locales. Continuer ?"))return;const b=new Blob([JSON.stringify(DB,null,2)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download="engidrive-export.json";l.click()}
+});
+["q","fType","fCity","fPrice"].forEach(i=>$("#"+i).addEventListener("input",search));
+seedUsers().then(search);
+</script></body></html>
