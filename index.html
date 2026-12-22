@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="fr" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ENGIDRIVE — Location engins & personnel chantier</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://images.unsplash.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://images.unsplash.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial;background:#0b1220;color:#eef2f7}
@@ -30,12 +30,12 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 <button class="ghost small" data-act="fav" id="navFav">★ Favoris</button>
 <button class="ghost small" data-act="mine" id="navMine">Mes demandes</button>
 <button class="small" data-act="publish" id="navPub">+ Publier une offre</button>
-<button class="ghost small" data-act="admin">⚙ Admin / تعديل</button>
+<button class="ghost small" data-act="admin" id="navAdmin" style="display:none">⚙ Admin / تعديل</button>
 <button class="ghost small" data-act="auth" id="navAuth">Connexion</button></header>
 
 <section class="hero"><div class="wrap" style="padding:0"><h1 id="hTitle">Louez engins & personnel de chantier, partout au Maroc</h1>
 <p id="hSub">Propriétaires et entreprises publient leurs engins et équipes. Chantiers cherchent, comparent et demandent en quelques clics.</p>
-<div class="row"><span class="badge" id="roleBadge">Visiteur — connectez-vous et choisissez votre rôle</span><span class="badge">Paiement : simulation seulement</span></div></div></section>
+<div class="row"><span class="badge" id="roleBadge">Visiteur — connectez-vous et choisissez votre rôle</span><span class="badge">Paiement DANS ENGIDRIVE — jamais espèces dehors · simulation démo</span></div></div></section>
 
 <main class="wrap">
 <div class="filters">
@@ -45,7 +45,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 <select id="fPrice"><option value="0">Prix max : tous</option><option value="1000">≤ 1 000 MAD/j</option><option value="2500">≤ 2 500 MAD/j</option><option value="5000">≤ 5 000 MAD/j</option></select>
 <button data-act="search">🔍 Rechercher</button></div>
 <div id="view"></div>
-<p class="muted">Démo testable : comptes et données dans ce navigateur. Production = comptes serveur, base de données synchronisée, vérification identité/assurance, paiement réel.</p>
+<p class="muted">DÉMO locale seulement — comptes test publics, aucune donnée réelle. Comptes et données dans ce navigateur. Production = comptes serveur, base de données synchronisée, vérification identité/assurance, paiement réel.</p>
 </main>
 
 <div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
@@ -65,33 +65,44 @@ const SEED=[
 {id:"o7",type:"personnel",title:"Grutier certifié tour",city:"Casablanca",price:600,img:IMG("1504307651254-35680f356dfd"),owner:"atlas@demo.ma",contact:"+212 6 00 00 00 02",desc:"Grutier grue à tour, références grands chantiers Casablanca.",avail:"Disponible"},
 {id:"o8",type:"engin",title:"Mini-pelle 3,5T + brise-roche",city:"Marrakech",price:1100,img:IMG("1581092918056-0c4c3acd3789"),owner:"loueur@test.ma",contact:"+212 6 00 00 00 01",desc:"Mini-pelle accès étroit, brise-roche et godets inclus.",avail:"Disponible"}];
 let DB;try{DB=JSON.parse(localStorage.getItem("engidrive_v1"))}catch(e){}
-if(!DB||!Array.isArray(DB.offers))DB={offers:SEED,users:[],reqs:[],favs:{},brand:{name:"ENGIDRIVE",color:"#ffb020"},msgs:[]};
+if(!DB||typeof DB!=="object")DB={};
+const txt=(v,n)=>String(v??"").slice(0,n), idOk=v=>/^[A-Za-z0-9_-]{1,40}$/.test(String(v||""));
+const imgOk=v=>{v=String(v||"");return /^https:\/\/images\.unsplash\.com\/photo-[A-Za-z0-9-]+/.test(v)||(/^data:image\/(png|jpeg|webp);base64,/.test(v)&&v.length<2000000)?v:IMG("1541888946425-d81bb19240f5")};
+DB.offers=(Array.isArray(DB.offers)?DB.offers:SEED).filter(o=>o&&idOk(o.id)).slice(0,200).map(o=>({id:String(o.id),type:o.type==="personnel"?"personnel":"engin",title:txt(o.title,90)||"Offre",city:txt(o.city,30),price:Math.min(100000,Math.max(1,Number(o.price)||1)),img:imgOk(o.img),owner:txt(o.owner,80).toLowerCase(),contact:txt(o.contact,30),desc:txt(o.desc,400),avail:txt(o.avail,40)}));
+DB.users=(Array.isArray(DB.users)?DB.users:[]).filter(u=>u&&String(u.email||"").includes("@")).slice(0,200).map(u=>({email:txt(u.email,80).toLowerCase(),name:txt(u.name,60),role:["loueur","client","admin"].includes(u.role)?u.role:"client",salt:txt(u.salt,64),pass:txt(u.pass,128)}));
+DB.reqs=(Array.isArray(DB.reqs)?DB.reqs:[]).filter(r=>r&&idOk(r.id)).slice(0,500).map(r=>({id:String(r.id),offerId:idOk(r.offerId)?String(r.offerId):"",owner:txt(r.owner,80).toLowerCase(),client:txt(r.client,80).toLowerCase(),dates:txt(r.dates,60),msg:txt(r.msg,300),status:["En attente","Acceptée","Refusée","Travail fait","Payée (simulation)"].includes(r.status)?r.status:"En attente",hours:Math.min(720,Math.max(1,Number(r.hours)||8)),place:txt(r.place,80),amount:Math.min(1000000,Math.max(0,Number(r.amount)||0)),commission:Math.min(100000,Math.max(0,Number(r.commission)||0))}));
+DB.favs=DB.favs&&typeof DB.favs==="object"&&!Array.isArray(DB.favs)?DB.favs:{};for(const k in DB.favs)DB.favs[k]=Array.isArray(DB.favs[k])?DB.favs[k].filter(idOk).slice(0,200):[];
+DB.brand=DB.brand&&typeof DB.brand==="object"?{name:txt(DB.brand.name,30)||"ENGIDRIVE",color:/^#[0-9a-fA-F]{6}$/.test(DB.brand.color||"")?DB.brand.color:"#ffb020"}:{name:"ENGIDRIVE",color:"#ffb020"};
+DB.msgs=Array.isArray(DB.msgs)?DB.msgs.slice(0,200):[];
 let session=null;try{session=JSON.parse(sessionStorage.getItem("engidrive_s"))}catch(e){}
+function newSalt(){return[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("")}
 let lang=localStorage.getItem("engidrive_lang")||"fr", pickRole="client";
 function save(){localStorage.setItem("engidrive_v1",JSON.stringify(DB))}
 async function hash(p,salt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-async function seedUsers(){for(const u of[{email:"loueur@test.ma",name:"Loueur Test",role:"loueur"},{email:"client@test.ma",name:"Client Chantier Test",role:"client"}]){if(!DB.users.find(x=>x.email===u.email)){const salt=Math.random().toString(36).slice(2);DB.users.push({...u,salt,pass:await hash("1234",salt)})}}save()}
+async function seedUsers(){for(const u of[{email:"loueur@test.ma",name:"Loueur Test (démo)",role:"loueur"},{email:"client@test.ma",name:"Client Chantier Test (démo)",role:"client"},{email:"admin@test.ma",name:"Admin Test (démo)",role:"admin"}]){if(!DB.users.find(x=>x.email===u.email)){const salt=newSalt();DB.users.push({...u,salt,pass:await hash("1234",salt)})}}save()}
 function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",3200)}
 function openModal(h){$("#modalBox").innerHTML=h;$("#modal").classList.add("open")}
 function closeModal(){$("#modal").classList.remove("open")}
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
-function me(){return session?DB.users.find(u=>u.email===session.email):null}
-function nav(){const u=me();$("#navAuth").textContent=u?("👤 "+u.name+" ("+(u.role==="loueur"?"Loueur":"Client")+") — Déconnexion"):"Connexion";
-$("#navPub").style.display=u&&u.role==="loueur"?"":"none";
+function me(){if(!session||!session.email||!session.role)return null;const u=DB.users.find(x=>x.email===session.email);if(!u||u.role!==session.role){session=null;sessionStorage.removeItem("engidrive_s");return null}return u}
+async function setSession(u){session={email:u.email,role:u.role,proof:await hash(u.email+"|"+u.role,u.pass)};sessionStorage.setItem("engidrive_s",JSON.stringify(session))}
+async function verifySession(){const u=me();if(!u)return;if(session.proof!==await hash(u.email+"|"+u.role,u.pass)){session=null;sessionStorage.removeItem("engidrive_s")}}
+function nav(){const u=me();$("#navAuth").textContent=u?("👤 "+u.name+" ("+(u.role==="loueur"?"Loueur":u.role==="admin"?"Admin":"Client")+") — Déconnexion"):"Connexion";
+$("#navPub").style.display=u&&u.role==="loueur"?"":"none";$("#navAdmin").style.display=u&&u.role==="admin"?"":"none";
 $("#navFav").style.display=u&&u.role==="client"?"":"none";
 $("#navMine").textContent=u&&u.role==="loueur"?"Demandes reçues":"Mes demandes";
-$("#roleBadge").textContent=u?(u.role==="loueur"?"🏗️ Rôle Loueur / Propriétaire — publiez et gérez vos offres":"👷 Rôle Client / Chantier — cherchez et demandez"):"Visiteur — connectez-vous et choisissez votre rôle";}
+$("#roleBadge").textContent=u?(u.role==="loueur"?"🏗️ Rôle Loueur / Propriétaire — publiez et gérez vos offres":u.role==="admin"?"⚙ Rôle Admin démo — contenu et export sans comptes":"👷 Rôle Client / Chantier — cherchez et demandez"):"Visiteur — connectez-vous et choisissez votre rôle";}
 function card(o){const u=me(),fav=u&&(DB.favs[u.email]||[]).includes(o.id);
 return `<div class="card"><img src="${esc(o.img)}" alt=""><div class="b"><span class="badge">${o.type==="engin"?"🚜 Engin":"👷 Personnel"}</span> <span class="badge">📍 ${esc(o.city)}</span> <span class="badge">${esc(o.avail)}</span>
 <h3>${esc(o.title)}</h3><div class="price">${o.price.toLocaleString()} MAD / jour</div><p class="muted">${esc(o.desc)}</p>
-<div class="row"><button class="small" data-act="detail" data-id="${o.id}">Voir fiche</button>
-${u&&u.role==="client"?`<button class="ghost small" data-act="favToggle" data-id="${o.id}">${fav?"★ Favori":"☆ Favori"}</button>`:""}
-${u&&u.role==="loueur"&&o.owner===u.email?`<button class="ghost small" data-act="editOffer" data-id="${o.id}">✏️ Modifier</button>`:""}</div></div></div>`}
+<div class="row"><button class="small" data-act="detail" data-id="${esc(o.id)}">Voir fiche</button>
+${u&&u.role==="client"?`<button class="ghost small" data-act="favToggle" data-id="${esc(o.id)}">${fav?"★ Favori":"☆ Favori"}</button>`:""}
+${u&&u.role==="loueur"&&o.owner===u.email?`<button class="ghost small" data-act="editOffer" data-id="${esc(o.id)}">✏️ Modifier</button>`:""}</div></div></div>`}
 function render(list){$("#view").innerHTML=`<h2>${list.length} offre(s)</h2><div class="grid">${list.map(card).join("")||"<p>Aucune offre. Changez les filtres.</p>"}</div>`;nav()}
 function search(){const q=$("#q").value.toLowerCase(),t=$("#fType").value,c=$("#fCity").value,p=+$("#fPrice").value;
 render(DB.offers.filter(o=>(!q||(o.title+o.desc+o.city).toLowerCase().includes(q))&&(!t||o.type===t)&&(!c||o.city===c)&&(!p||o.price<=p)))}
 function authForm(){openModal(`<h2>Connexion / Inscription</h2>
-<p class="muted">Comptes test — Loueur : <b>loueur@test.ma</b> · Client : <b>client@test.ma</b> · mot de passe : <b>1234</b></p>
+<p class="muted">⚠️ Comptes DÉMO publics seulement — Loueur : <b>loueur@test.ma</b> · Client : <b>client@test.ma</b> · Admin : <b>admin@test.ma</b> · mot de passe démo : <b>1234</b>. Jamais en production.</p>
 <label>Nom (inscription)</label><input id="aName" placeholder="Votre nom / entreprise">
 <label>Email</label><input id="aEmail" type="email" placeholder="vous@exemple.ma">
 <label>Mot de passe</label><input id="aPass" type="password">
@@ -110,30 +121,30 @@ openModal(`<h2>${o.id?"✏️ Modifier l'offre":"+ Publier une offre"}</h2>
 <label>Disponibilité</label><input id="oAvail" value="${esc(o.avail)}">
 <label>Description</label><textarea id="oDesc" rows="3">${esc(o.desc||"")}</textarea>
 <div class="row"><button data-act="saveOffer" data-id="${o.id||""}">Publier / Enregistrer</button>
-${o.id?`<button class="ghost" data-act="delOffer" data-id="${o.id}">Supprimer</button>`:""}
+${o.id?`<button class="ghost" data-act="delOffer" data-id="${esc(o.id)}">Supprimer</button>`:""}
 <button class="ghost" data-act="close">Fermer</button></div>`);
-$("#oFile").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;if(f.size>1500000){toast("Photo max 1,5 Mo");return}const r=new FileReader();r.onload=()=>{$("#oImg").value=r.result;toast("Photo chargée ✓")};r.readAsDataURL(f)})}
+$("#oFile").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;if(!["image/png","image/jpeg","image/webp"].includes(f.type)){toast("Photo png/jpeg/webp seulement");return}if(f.size>1500000){toast("Photo max 1,5 Mo");return}const r=new FileReader();r.onload=()=>{$("#oImg").value=r.result;toast("Photo chargée ✓")};r.readAsDataURL(f)})}
 function detail(id){const o=DB.offers.find(x=>x.id===id);if(!o)return;const u=me();
 openModal(`<img src="${esc(o.img)}"><h2>${esc(o.title)}</h2><div class="price">${o.price.toLocaleString()} MAD / jour</div>
 <p>📍 ${esc(o.city)} · ${o.type==="engin"?"🚜 Engin":"👷 Personnel"} · ${esc(o.avail)}</p><p>${esc(o.desc)}</p>
 <p class="muted">Loueur : ${esc(o.owner)} · Contact : ${esc(o.contact)}</p>
-${u&&u.role==="client"?`<label>Dates souhaitées</label><input id="rDates" placeholder="Ex : 28/12 → 05/01">
+${u&&u.role==="client"?`<label>Durée (heures, minimum 1h)</label><input id="rHours" type="number" min="1" max="720" value="8"><label>Lieu du chantier</label><input id="rPlace" placeholder="Ville / chantier / adresse"><label>Dates souhaitées</label><input id="rDates" placeholder="Ex : 28/12 → 05/01"><p class="muted">💳 Paiement uniquement DANS ENGIDRIVE, jamais en espèces dehors — confiance + commission plateforme affichée. Démo : simulation, aucun argent réel.</p>
 <label>Message au loueur</label><textarea id="rMsg" rows="2" placeholder="Chantier à…, besoin chauffeur…"></textarea>
-<div class="row"><button data-act="sendReq" data-id="${o.id}">📩 Envoyer la demande</button><a href="https://wa.me/${esc(o.contact.replace(/[^0-9]/g,""))}" target="_blank" rel="noopener noreferrer"><button class="ghost">WhatsApp</button></a></div>`
+<div class="row"><button data-act="sendReq" data-id="${esc(o.id)}">📩 Envoyer la demande</button><a href="https://wa.me/${esc(o.contact.replace(/[^0-9]/g,""))}" target="_blank" rel="noopener noreferrer"><button class="ghost">WhatsApp</button></a></div>`
 :u&&u.role==="loueur"?"<p class='muted'>Rôle Loueur : vous ne pouvez pas envoyer de demande (séparation des rôles).</p>":"<p class='muted'>Connectez-vous en rôle Client pour envoyer une demande.</p>"}
 <br><button class="ghost" data-act="close">Fermer</button>`)}
 function mine(){const u=me();if(!u){authForm();return}
 if(u.role==="loueur"){const rs=DB.reqs.filter(r=>r.owner===u.email);
-$("#view").innerHTML=`<h2>📥 Demandes reçues (${rs.length})</h2>`+(rs.map(r=>{const o=DB.offers.find(x=>x.id===r.offerId);return `<div class="card" style="margin:10px 0"><div class="b"><b>${esc(o?o.title:"Offre supprimée")}</b> — ${esc(r.client)}<br><span class="muted">${esc(r.dates)} · ${esc(r.msg)} · Statut : <b>${esc(r.status)}</b></span><div class="row" style="margin-top:8px"><button class="small" data-act="reqStatus" data-id="${r.id}" data-s="Acceptée">✅ Accepter</button><button class="ghost small" data-act="reqStatus" data-id="${r.id}" data-s="Refusée">Refuser</button><button class="ghost small" data-act="reply" data-id="${r.id}">💬 Répondre (simulation)</button></div></div></div>`}).join("")||"<p>Aucune demande reçue. Publiez une offre, puis testez avec le compte client.</p>")}
+$("#view").innerHTML=`<h2>📥 Demandes reçues (${rs.length})</h2>`+(rs.map(r=>{const o=DB.offers.find(x=>x.id===r.offerId);return `<div class="card" style="margin:10px 0"><div class="b"><b>${esc(o?o.title:"Offre supprimée")}</b> — ${esc(r.client)}<br><span class="muted">${esc(r.dates)} · ${r.hours||8}h · 📍 ${esc(r.place||"-")} · ${esc(r.msg)}<br>💰 ${r.amount||0} MAD + commission ENGIDRIVE ${r.commission||0} MAD = <b>${(r.amount||0)+(r.commission||0)} MAD</b> (simulation, dans le système) · Statut : <b>${esc(r.status)}</b>${r.status!=="En attente"&&r.status!=="Refusée"?`<br>Contact client : ${esc(r.client)}`:""}</span><div class="row" style="margin-top:8px"><button class="small" data-act="reqStatus" data-id="${r.id}" data-s="Acceptée">✅ Accepter</button><button class="ghost small" data-act="reqStatus" data-id="${r.id}" data-s="Refusée">Refuser</button>${r.status==="Acceptée"?`<button class="small" data-act="reqStatus" data-id="${r.id}" data-s="Travail fait">✔ Travail fait</button>`:""}<button class="ghost small" data-act="reply" data-id="${r.id}">💬 Répondre (simulation)</button></div></div></div>`}).join("")||"<p>Aucune demande reçue. Publiez une offre, puis testez avec le compte client.</p>")}
 else{const rs=DB.reqs.filter(r=>r.client===u.email);
-$("#view").innerHTML=`<h2>📩 Mes demandes (${rs.length})</h2>`+(rs.map(r=>{const o=DB.offers.find(x=>x.id===r.offerId);return `<div class="card" style="margin:10px 0"><div class="b"><b>${esc(o?o.title:"")}</b><br><span class="muted">${esc(r.dates)} · Statut : <b>${esc(r.status)}</b> · Paiement simulation : ${r.status==="Acceptée"?"à régler (simulation)":"en attente"}</span></div></div>`}).join("")||"<p>Aucune demande. Cherchez un engin et cliquez « Voir fiche ».</p>")}
+$("#view").innerHTML=`<h2>📩 Mes demandes (${rs.length})</h2>`+(rs.map(r=>{const o=DB.offers.find(x=>x.id===r.offerId);return `<div class="card" style="margin:10px 0"><div class="b"><b>${esc(o?o.title:"")}</b><br><span class="muted">${esc(r.dates)} · ${r.hours||8}h · 📍 ${esc(r.place||"-")} · Statut : <b>${esc(r.status)}</b><br>💰 Travail ${r.amount||0} MAD + commission ${r.commission||0} MAD = <b>${(r.amount||0)+(r.commission||0)} MAD</b> — paiement DANS ENGIDRIVE, jamais espèces dehors (simulation démo)${["Acceptée","Travail fait","Payée (simulation)"].includes(r.status)&&o?`<br>Contact loueur : ${esc(o.contact)}`:""}${r.status==="Travail fait"?`<div class="row" style="margin-top:8px"><button class="small" data-act="paySim" data-id="${r.id}">💳 Payer dans ENGIDRIVE (simulation)</button></div>`:""}${r.status==="Payée (simulation)"?"<br>✅ Payé dans le système (simulation) — commission incluse":""}</span></div></div>`}).join("")||"<p>Aucune demande. Cherchez un engin et cliquez « Voir fiche ».</p>")}
 nav()}
-function admin(){const u=me();if(!u){toast("Connectez-vous d'abord");authForm();return}
+function admin(){const u=me();if(!u||u.role!=="admin"){toast("Admin/Edit réservé au rôle Admin");if(!u)authForm();return}
 openModal(`<h2>⚙ Admin / Edit — تعديل</h2><p class="muted">Modifiez le contenu visible. Vos offres : prix, photo, texte modifiables via « ✏️ Modifier » sur chaque fiche (rôle Loueur).</p>
 <label>Nom plateforme</label><input id="bName" value="${esc(DB.brand.name)}">
 <label>Couleur principale</label><input id="bColor" type="color" value="${esc(DB.brand.color)}">
 <label>Titre accueil</label><input id="bTitle" value="${esc($("#hTitle").textContent)}">
-<div class="row"><button data-act="saveBrand">Enregistrer</button><button class="ghost" data-act="export">Export données</button><button class="ghost" data-act="close">Fermer</button></div>
+<div class="row"><button data-act="saveBrand">Enregistrer</button><button class="ghost" data-act="export">Export offres/demandes (sans comptes)</button><button class="ghost" data-act="close">Fermer</button></div>
 <p class="muted">Offres totales : ${DB.offers.length} · Demandes : ${DB.reqs.length} · Comptes locaux : ${DB.users.length}</p>`)}
 document.addEventListener("click",async e=>{const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act,id=el.dataset.id,u=me();
 if(a==="close")closeModal();
@@ -144,34 +155,36 @@ $("#hSub").textContent=lang==="ar"?"المالكون والشركات ينشرو
 if(a==="auth"){if(u){session=null;sessionStorage.removeItem("engidrive_s");toast("Déconnecté");search()}else authForm()}
 if(a==="pick"){pickRole=el.dataset.r;$("#rpClient").classList.toggle("sel",pickRole==="client");$("#rpLoueur").classList.toggle("sel",pickRole==="loueur")}
 if(a==="register"){const email=$("#aEmail").value.trim().toLowerCase(),pass=$("#aPass").value,name=$("#aName").value.trim()||email;
-if(!email.includes("@")||pass.length<4){toast("Email valide + mot de passe 4+");return}
+if(!email.includes("@")||pass.length<6){toast("Email valide + mot de passe 6+");return}
 if(DB.users.find(x=>x.email===email)){toast("Compte existe déjà, connectez-vous");return}
-const salt=Math.random().toString(36).slice(2);DB.users.push({email,name,role:pickRole,salt,pass:await hash(pass,salt)});save();
-session={email};sessionStorage.setItem("engidrive_s",JSON.stringify(session));closeModal();toast("Bienvenue "+name+" — rôle "+pickRole);search()}
+const salt=newSalt();const nu={email,name,role:pickRole==="loueur"?"loueur":"client",salt,pass:await hash(pass,salt)};DB.users.push(nu);save();await setSession(nu);closeModal();toast("Bienvenue "+name+" — rôle "+pickRole);search()}
 if(a==="login"){const email=$("#aEmail").value.trim().toLowerCase(),pass=$("#aPass").value;const usr=DB.users.find(x=>x.email===email);
-if(!usr||await hash(pass,usr.salt)!==usr.pass){toast("Email ou mot de passe incorrect");return}
-session={email};sessionStorage.setItem("engidrive_s",JSON.stringify(session));closeModal();toast("Connecté : "+usr.name+" ("+usr.role+")");search()}
+let att={};try{att=JSON.parse(localStorage.getItem("engidrive_att"))||{}}catch(e){}
+if(att.until&&Date.now()<att.until){toast("Trop d'essais — réessayez dans quelques minutes");return}
+if(!usr||await hash(pass,usr.salt)!==usr.pass){att.n=(att.n||0)+1;if(att.n>=5){att.until=Date.now()+300000;att.n=0}localStorage.setItem("engidrive_att",JSON.stringify(att));toast("Email ou mot de passe incorrect");return}
+localStorage.removeItem("engidrive_att");await setSession(usr);closeModal();toast("Connecté : "+usr.name+" ("+usr.role+")");search()}
 if(a==="publish"){if(!u||u.role!=="loueur"){toast("Réservé au rôle Loueur");if(!u)authForm();return}offerForm()}
 if(a==="editOffer"){const o=DB.offers.find(x=>x.id===id);if(o&&u&&o.owner===u.email)offerForm(o)}
-if(a==="delOffer"){DB.offers=DB.offers.filter(x=>x.id!==id);save();closeModal();toast("Offre supprimée");search()}
+if(a==="delOffer"){const o=DB.offers.find(x=>x.id===id);if(!u||u.role!=="loueur"||!o||o.owner!==u.email){toast("Suppression réservée au propriétaire connecté");return}if(!confirm("Supprimer définitivement cette offre ?"))return;DB.offers=DB.offers.filter(x=>x.id!==id);save();closeModal();toast("Offre supprimée");search()}
 if(a==="saveOffer"){if(!u||u.role!=="loueur"){toast("Rôle Loueur requis");return}
-const img=$("#oImg").value.trim();if(!/^(https:\/\/|data:image\/)/.test(img)){toast("Photo : URL https ou upload");return}
+const exist=id?DB.offers.find(x=>x.id===id):null;if(id&&(!exist||exist.owner!==u.email)){toast("Modification réservée au propriétaire de l'offre");return}const img=$("#oImg").value.trim();if(img!==imgOk(img)){toast("Photo : image Unsplash https ou upload png/jpeg/webp");return}
 const data={type:$("#oType").value,title:$("#oTitle").value.trim().slice(0,90),city:$("#oCity").value,price:Math.min(100000,Math.max(1,+$("#oPrice").value||0)),img,contact:$("#oContact").value.trim().slice(0,30),avail:$("#oAvail").value.trim().slice(0,40),desc:$("#oDesc").value.trim().slice(0,400)};
 if(!data.title||!data.contact){toast("Titre et contact obligatoires");return}
-if(id){Object.assign(DB.offers.find(x=>x.id===id),data)}else DB.offers.unshift({id:"o"+Date.now(),owner:u.email,...data});
+if(id){Object.assign(exist,data,{owner:u.email})}else DB.offers.unshift({id:"o"+Date.now(),owner:u.email,...data});
 save();closeModal();toast("Offre publiée ✓ visible dans la recherche");search()}
 if(a==="detail")detail(id);
 if(a==="favToggle"){if(!u)return;DB.favs[u.email]=DB.favs[u.email]||[];const i=DB.favs[u.email].indexOf(id);i>=0?DB.favs[u.email].splice(i,1):DB.favs[u.email].push(id);save();search()}
 if(a==="fav"){if(!u||u.role!=="client"){toast("Favoris : rôle Client");return}render(DB.offers.filter(o=>(DB.favs[u.email]||[]).includes(o.id)))}
 if(a==="sendReq"){const o=DB.offers.find(x=>x.id===id);if(!u||u.role!=="client"||!o){toast("Rôle Client requis");return}
-DB.reqs.unshift({id:"r"+Date.now(),offerId:id,owner:o.owner,client:u.email,dates:$("#rDates").value.slice(0,60),msg:$("#rMsg").value.slice(0,300),status:"En attente"});save();closeModal();toast("Demande envoyée au loueur ✓");mine()}
+const hours=Math.min(720,Math.max(1,+$("#rHours").value||1)),amount=Math.round(o.price*hours/8),commission=Math.round(amount*0.10);DB.reqs.unshift({id:"r"+Date.now(),offerId:id,owner:o.owner,client:u.email,dates:$("#rDates").value.slice(0,60),place:$("#rPlace").value.slice(0,80),hours,amount,commission,msg:$("#rMsg").value.slice(0,300),status:"En attente"});save();closeModal();toast("Demande envoyée au loueur ✓");mine()}
 if(a==="mine")mine();
-if(a==="reqStatus"){const r=DB.reqs.find(x=>x.id===id);if(r&&u&&r.owner===u.email){r.status=el.dataset.s;save();toast("Demande "+r.status);mine()}}
+if(a==="reqStatus"){const r=DB.reqs.find(x=>x.id===id);const ok=r&&u&&r.owner===u.email&&((el.dataset.s==="Acceptée"&&r.status==="En attente")||(el.dataset.s==="Refusée"&&r.status==="En attente")||(el.dataset.s==="Travail fait"&&r.status==="Acceptée"));if(ok){r.status=el.dataset.s;save();toast("Demande "+r.status);mine()}else toast("Transition non autorisée")}
+if(a==="paySim"){const r=DB.reqs.find(x=>x.id===id);if(r&&u&&u.role==="client"&&r.client===u.email&&r.status==="Travail fait"){r.status="Payée (simulation)";save();toast("✅ Payé DANS ENGIDRIVE (simulation) — commission "+r.commission+" MAD incluse, aucun argent réel");mine()}else toast("Paiement après travail fait, rôle Client")}
 if(a==="reply"){DB.msgs.push({req:id,at:Date.now(),text:"Bonjour, merci pour votre demande (message simulation)."});save();toast("Message simulation envoyé ✓")}
 if(a==="admin")admin();
-if(a==="saveBrand"){DB.brand={name:$("#bName").value.slice(0,30),color:$("#bColor").value};$("#hTitle").textContent=$("#bTitle").value.slice(0,120);save();closeModal();toast("Contenu mis à jour ✓")}
-if(a==="export"){if(!confirm("Fichier privé : contient comptes/demandes locales. Continuer ?"))return;const b=new Blob([JSON.stringify(DB,null,2)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download="engidrive-export.json";l.click()}
+if(a==="saveBrand"){if(!u||u.role!=="admin"){toast("Réservé Admin");return}DB.brand={name:$("#bName").value.slice(0,30),color:$("#bColor").value};$("#hTitle").textContent=$("#bTitle").value.slice(0,120);save();closeModal();toast("Contenu mis à jour ✓")}
+if(a==="export"){if(!u||u.role!=="admin"){toast("Export réservé Admin");return}if(!confirm("Export offres/demandes seulement — aucun compte, hash ou sel. Continuer ?"))return;const b=new Blob([JSON.stringify({offers:DB.offers,reqs:DB.reqs,brand:DB.brand,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download="engidrive-export.json";l.click()}
 });
 ["q","fType","fCity","fPrice"].forEach(i=>$("#"+i).addEventListener("input",search));
-seedUsers().then(search);
+seedUsers().then(verifySession).then(search);
 </script></body></html>
